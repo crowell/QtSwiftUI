@@ -60,20 +60,47 @@ void qs_raster_image(QSWidget w, QSRasterImage source) {
     view->update();
 }
 
+void qs_raster_rgba(QSWidget w, const unsigned char *bytes, int width, int height, int fit, int bgra) {
+    auto *view = static_cast<RasterWidget *>(w);
+    view->content = RasterContent();
+    view->content.fit = fit;
+    if (bytes && width > 0 && height > 0) {
+        const auto format = bgra ? QImage::Format_RGB32 : QImage::Format_RGBA8888;
+        view->content.image = QImage(bytes, width, height, static_cast<qsizetype>(width) * 4, format).copy();
+    }
+    view->update();
+}
+
 void RasterWidget::paintEvent(QPaintEvent *) {
     QPainter painter(this);
     draw(painter);
 }
 
 void RasterWidget::draw(QPainter &painter) const {
+    if (opacity <= 0.0) return;
+    painter.save();
+    if (opacity < 1.0) painter.setOpacity(painter.opacity() * opacity);
     painter.translate(property("qsFraction").toPointF());
     content.draw(painter, property("qsSize").toSizeF());
+    painter.restore();
 }
 
 void RasterContent::draw(QPainter &painter, QSizeF size) const {
     if (image.isNull() || size.isEmpty()) return;
     painter.setRenderHint(QPainter::SmoothPixmapTransform, smooth);
     if (caps.isNull() && !tile) {
+        if (fit == 1 || fit == 2) {
+            const double iw = image.width(), ih = image.height();
+            const double sw = size.width() / iw, sh = size.height() / ih;
+            const double k = (fit == 2) ? std::max(sw, sh) : std::min(sw, sh);
+            const double dw = iw * k, dh = ih * k;
+            const QRectF dst((size.width() - dw) * 0.5, (size.height() - dh) * 0.5, dw, dh);
+            painter.save();
+            painter.setClipRect(QRectF(QPointF(), size));
+            painter.drawImage(dst, image);
+            painter.restore();
+            return;
+        }
         painter.drawImage(QRectF(QPointF(), size), image);
         return;
     }

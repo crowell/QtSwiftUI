@@ -65,8 +65,9 @@ extension View {
             let value = ctx.interpolated(opacity, key: "opacity")
             let inner = value <= 0 ? ctx.with(\.allowsHits, false) : ctx
             let group = inner.widget(QSGroup)
+            let elements = inner.children(of: view, inside: group)
             qs_group_opacity(group, value)
-            return inner.children(of: view, inside: group)
+            return elements
         }
     }
 }
