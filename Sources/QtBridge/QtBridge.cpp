@@ -429,6 +429,24 @@ private:
     }
     GroupWidget *group;
 };
+static RasterWidget *findSingleRaster(QWidget *root, QRect &clip) {
+    QWidget *node = root;
+    while (auto *group = dynamic_cast<GroupWidget *>(node)) {
+        if (group->autoFillBackground() || group->testAttribute(Qt::WA_StyledBackground) ||
+            (group->hasFocus() && group->property("qsFocusable").toBool())) return nullptr;
+        QWidget *only = nullptr;
+        for (auto *object : group->children()) {
+            auto *child = qobject_cast<QWidget *>(object);
+            if (!child || child->isHidden()) continue;
+            if (only || child->graphicsEffect() || !child->mask().isEmpty()) return nullptr;
+            only = child;
+        }
+        if (!only) return nullptr;
+        clip &= QRect(only->mapTo(root, QPoint()), only->size());
+        node = only;
+    }
+    return dynamic_cast<RasterWidget *>(node);
+}
 class ShapeClipEffect final : public QGraphicsEffect {
 public:
     using QGraphicsEffect::QGraphicsEffect;
@@ -436,6 +454,19 @@ public:
     bool antialias = true;
 protected:
     void draw(QPainter *painter) override {
+        if (auto *root = qobject_cast<QWidget *>(parent())) {
+            QRect clip = root->rect();
+            if (auto *raster = findSingleRaster(root, clip)) {
+                painter->save();
+                painter->setRenderHint(QPainter::Antialiasing, antialias);
+                painter->setClipPath(path, Qt::IntersectClip);
+                painter->setClipRect(clip, Qt::IntersectClip);
+                painter->translate(raster->mapTo(root, QPoint()));
+                raster->draw(*painter);
+                painter->restore();
+                return;
+            }
+        }
         QPoint offset;
         const auto source = sourcePixmap(Qt::LogicalCoordinates, &offset, NoPad);
         if (source.isNull()) return;
@@ -620,6 +651,10 @@ struct Drawing {
     bool shadeImage = false;
     double materialRadius = 0;
     MaterialBackdrop backdrop;
+    mutable QImage cachedLayer;
+    mutable QRectF cachedArea;
+    mutable QSize cachedWidgetSize;
+    mutable double cachedDpr = 0;
 };
 class CanvasWidget final : public ShapeWidget {
 public:
@@ -634,6 +669,7 @@ public:
         for (size_t i = 0; i < drawings.size(); ++i) {
             auto &drawing = drawings[i];
             if (drawing.materialRadius <= 0) continue;
+            drawing.cachedLayer = QImage();
             drawing.backdrop = MaterialBackdrop::read(this, drawing.materialRadius, drawing.color, [this, i](QPainter &painter) {
                 paintUntil(painter, i);
             });
@@ -700,6 +736,11 @@ private:
         }
     }
     void paintLayer(QPainter &painter, const Drawing &drawing) {
+        if (!drawing.cachedLayer.isNull() && drawing.cachedWidgetSize == size() && drawing.cachedDpr == devicePixelRatioF()) {
+            painter.setRenderHint(QPainter::SmoothPixmapTransform);
+            painter.drawImage(drawing.cachedArea, drawing.cachedLayer);
+            return;
+        }
         // Keep enough offscreen source pixels for edges that blur into the window.
         double pad = 1;
         for (const auto &filter : drawing.filters) pad += 3.5 * filter.radius;
@@ -721,8 +762,12 @@ private:
             paintSource(source, drawing);
         }
         for (const auto &filter : drawing.filters) layer = gaussianBlur(layer, filter, scale);
+        drawing.cachedLayer = layer;
+        drawing.cachedArea = QRectF(area.topLeft(), QSizeF(w / scale, h / scale));
+        drawing.cachedWidgetSize = size();
+        drawing.cachedDpr = devicePixelRatioF();
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
-        painter.drawImage(QRectF(area.topLeft(), QSizeF(w / scale, h / scale)), layer);
+        painter.drawImage(drawing.cachedArea, drawing.cachedLayer);
     }
 };
 QWidget *widget(QSWidget w) { return static_cast<QWidget *>(w); }
@@ -2696,6 +2741,15 @@ void qs_compositing_group(QSWidget w) {
 void qs_group_opacity(QSWidget w, double value) {
     auto *item = widget(w);
     value = qBound(0.0, value, 1.0);
+    QRect clip = item->rect();
+    if (auto *raster = findSingleRaster(item, clip)) {
+        if (qobject_cast<QGraphicsOpacityEffect *>(item->graphicsEffect())) item->setGraphicsEffect(nullptr);
+        if (raster->opacity != value) {
+            raster->opacity = value;
+            raster->update();
+        }
+        return;
+    }
     if (value == 1.0) {
         if (item->graphicsEffect()) item->setGraphicsEffect(nullptr);
         return;

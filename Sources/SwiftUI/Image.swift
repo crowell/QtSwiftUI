@@ -141,3 +141,94 @@ private struct Raster: Primitive {
         }]
     }
 }
+
+
+/// Direct-push raster buffer for live video (camera preview, remote video, playback).
+/// Pushing frames repaints only the mounted Qt RasterWidget(s) without triggering
+/// Host.render() or full-window material backdrop recomputation.
+@_spi(Qt) @MainActor
+public final class QtLiveRasterSource {
+    public enum Fit: Int32, Sendable { case stretch = 0, contain = 1, cover = 2 }
+    fileprivate struct Frame { var pixels: Data; var width: Int; var height: Int; var bgra: Bool }
+    fileprivate struct Target { var widget: UnsafeMutableRawPointer; var fit: Fit }
+    private var current: Frame?
+    private var targets: [UInt: Target] = [:]
+
+    public init() {}
+
+    public func present(rgba8 pixels: Data, width: Int, height: Int) {
+        present(pixels: pixels, width: width, height: height, bgra: false)
+    }
+
+    public func present(bgra8 pixels: Data, width: Int, height: Int) {
+        present(pixels: pixels, width: width, height: height, bgra: true)
+    }
+
+    private func present(pixels: Data, width: Int, height: Int, bgra: Bool) {
+        guard width > 0, height > 0, pixels.count >= width * height * 4 else { return }
+        let frame = Frame(pixels: pixels, width: width, height: height, bgra: bgra)
+        current = frame
+        for target in targets.values {
+            Self.push(frame, to: target.widget, fit: target.fit)
+        }
+    }
+
+    public func clear() {
+        current = nil
+        for target in targets.values {
+            qs_raster_rgba(target.widget, nil, 0, 0, target.fit.rawValue, 0)
+        }
+    }
+
+    fileprivate func isAttached(key: UInt, fit: Fit) -> Bool {
+        targets[key]?.fit == fit
+    }
+
+    fileprivate func attach(key: UInt, widget: UnsafeMutableRawPointer, fit: Fit) {
+        targets[key] = Target(widget: widget, fit: fit)
+        if let current {
+            Self.push(current, to: widget, fit: fit)
+        } else {
+            qs_raster_rgba(widget, nil, 0, 0, fit.rawValue, 0)
+        }
+    }
+
+    fileprivate func detach(key: UInt) {
+        targets.removeValue(forKey: key)
+    }
+
+    private static func push(_ frame: Frame, to widget: UnsafeMutableRawPointer, fit: Fit) {
+        frame.pixels.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
+            qs_raster_rgba(widget, base, Int32(frame.width), Int32(frame.height), fit.rawValue, frame.bgra ? 1 : 0)
+        }
+    }
+}
+
+@_spi(Qt)
+public struct QtLiveRasterView: View, Primitive {
+    let source: QtLiveRasterSource
+    let fit: QtLiveRasterSource.Fit
+
+    public init(source: QtLiveRasterSource, fit: QtLiveRasterSource.Fit = .cover) {
+        self.source = source
+        self.fit = fit
+    }
+
+    public var body: Never { fatalError() }
+
+    func elements(in context: Context) -> [Element] {
+        let entry = context.host.mount(path: context.path + [.widget(QSRaster.rawValue)], kind: QSRaster, parent: context.parent)
+        if !context.host.isMeasuringAlternative {
+            let key = UInt(bitPattern: entry.widget)
+            if !source.isAttached(key: key, fit: fit) {
+                context.host.mountCleanups.removeValue(forKey: entry.id)?()
+                source.attach(key: key, widget: entry.widget, fit: fit)
+                context.host.mountCleanups[entry.id] = { [weak source] in source?.detach(key: key) }
+            }
+        }
+        return [Element { $0.replacingUnspecifiedDimensions(by: CGSize(width: 10, height: 10)) } place: { rect, _ in
+            qs_place(entry.widget, rect.minX, rect.minY, rect.width, rect.height)
+        }]
+    }
+}

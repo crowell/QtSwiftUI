@@ -171,6 +171,7 @@ typedef struct {
 typedef void (*QSDataBytes)(void *context, const unsigned char *bytes, size_t count);
 int qs_raster_pdf(QSRasterImage, double pageWidth, double pageHeight, void *context, QSDataBytes receive);
 void qs_raster_image(QSWidget, QSRasterImage);
+void qs_raster_rgba(QSWidget, const unsigned char *bytes, int width, int height, int fit, int bgra);
 void qs_canvas_image(QSWidget, QSRasterImage, int shaded);
 void qs_shape_hits(QSWidget, const QSPath *, int evenOdd, int enabled);
 void qs_surface(QSWidget, const char *color, double radius);

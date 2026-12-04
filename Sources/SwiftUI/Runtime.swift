@@ -156,6 +156,7 @@ enum Part: Hashable {
         let id: Int32
     }
     private var mounts: [[Part]: Mount] = [:]
+    var mountCleanups: [Int32: () -> Void] = [:]
     private var liveMounts = Set<[Part]>()
     private var nextID: Int32 = 0
     var storage: [[Part]: AnyObject] = [:]
@@ -249,6 +250,8 @@ enum Part: Hashable {
     func close() {
         didClose = nil
         focusScopes.begin()
+        for cleanup in mountCleanups.values { cleanup() }
+        mountCleanups.removeAll()
         if let window { qs_close(window); self.window = nil }
         subscriptions.close()
         for stop in disappear.values { stop() }
@@ -370,6 +373,7 @@ enum Part: Hashable {
                 drags[mount.id] = nil
                 transfers[mount.id] = nil
                 keys.install([], for: mount.id)
+                mountCleanups.removeValue(forKey: mount.id)?()
                 qs_destroy(mount.widget)
             }
         }
