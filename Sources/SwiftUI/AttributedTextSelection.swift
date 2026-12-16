@@ -54,7 +54,8 @@ public struct AttributedTextSelection: Equatable, Sendable {
     public func attributes(in text: AttributedString) -> Attributes<AttributedString> {
         switch indices(in: text) {
         case .insertionPoint: return Attributes(values: [typingAttributes(in: text)])
-        case .ranges(let ranges): return Attributes(values: text[ranges].runs.sequence.map(\.attributes))
+        case .ranges(let ranges):
+            return Attributes(values: ranges.ranges.flatMap { AnySequence(text[$0].runs).map(\.attributes) })
         }
     }
 }
@@ -92,7 +93,7 @@ extension AttributedString {
         case .ranges(let ranges):
             // Character offsets can cross grapheme boundaries between formatted runs.
             // Scalar offsets stay valid when assigning attributes invalidates Foundation indices.
-            let runs = ranges.ranges.flatMap { self[$0].runs.sequence }.map {
+            let runs = ranges.ranges.flatMap { AnySequence(self[$0].runs) }.map {
                 (scalarOffset($0.range.lowerBound), scalarOffset($0.range.upperBound), $0.attributes)
             }
             try transform(updating: &selection) { (text: inout AttributedString) throws(E) in

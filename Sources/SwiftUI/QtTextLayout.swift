@@ -14,7 +14,7 @@ import QtBridge
         guard !text.characters.isEmpty else { return [] }
         let paragraph = qs_text_paragraph(font.qtFamily, font.size, font.qtWeight, font.slanted ? 1 : 0, tracking)
         defer { qs_paragraph_free(paragraph) }
-        for run in text.runs.sequence {
+        for run in AnySequence(text.runs) {
             let value = String(text[run.range].characters)
             let face = run.font
             value.withCString { bytes in

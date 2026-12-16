@@ -30,7 +30,7 @@ import QtBridge
     private func synchronize(_ value: AttributedString, on widget: UnsafeMutableRawPointer, in environment: EnvironmentValues) {
         guard lastValue != value || lastFont != environment.font || lastScheme != environment.colorScheme else { return }
         qs_rich_begin(widget)
-        for run in value.runs.sequence {
+        for run in AnySequence(value.runs) {
             let id = format(run.attributes, on: widget, in: environment)
             let text = String(value[run.range].characters)
             text.withCString { qs_rich_append(widget, id, $0, text.utf8.count) }

@@ -3,14 +3,11 @@ import QtBridge
 
 // On Windows, directly iterating Runs references private BigString metadata
 // missing from FoundationEssentials.dll (swiftlang/swift#88132).
-extension AttributedString.Runs {
-    var sequence: AnySequence<Element> { AnySequence(self) }
-}
-
+// Erase the type at each call site with AnySequence.
 extension AttributedString {
     func runAttributes(at index: Index) -> AttributeContainer {
         let next = self.index(afterUnicodeScalar: index)
-        return self[index..<next].runs.sequence.makeIterator().next()?.attributes ?? AttributeContainer()
+        return AnySequence(self[index..<next].runs).makeIterator().next()?.attributes ?? AttributeContainer()
     }
 }
 
@@ -70,7 +67,7 @@ extension Text {
 
     func appendRuns(_ text: AttributedString, to target: UnsafeMutableRawPointer, in environment: EnvironmentValues,
                     using append: QSAppendTextRun) {
-        for run in text.runs.sequence {
+        for run in AnySequence(text.runs) {
             let value = String(text[run.range].characters)
             let font = run.font
             func resolved(_ decoration: TextLineDecoration?, _ runStyle: Text.LineStyle?) -> Text.LineStyle? {
