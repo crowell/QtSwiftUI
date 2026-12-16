@@ -18,6 +18,10 @@ enum QSKind { QSLabel, QSButton, QSToggle, QSEdit, QSSecureEdit, QSSurface, QSSc
 
 QSWindow *qs_window(const char *title, void *context, QSRender render, QSEvent event);
 void qs_open(QSWindow *, int width, int height);
+void qs_show_window(QSWindow *);
+int qs_restore_window_geometry(QSWindow *, const unsigned char *bytes, size_t count);
+// The returned bytes are owned by the window until its next geometry read.
+const unsigned char *qs_take_window_geometry(QSWindow *, size_t *count);
 enum QSWindowLevel { QSNormalWindow, QSDesktopWindow, QSFloatingWindow };
 void qs_set_window_level(QSWindow *, enum QSWindowLevel level);
 enum QSWindowLevel qs_window_level(QSWindow *);

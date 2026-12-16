@@ -1,6 +1,6 @@
 import QtBridge
 import XCTest
-@testable import SwiftUI
+@_spi(Qt) @testable import SwiftUI
 
 @MainActor private final class SceneProbe {
     var open: OpenWindowAction?
@@ -144,7 +144,101 @@ private struct PositionedApp: App {
     }
 }
 
+@MainActor @Observable private final class GeometryProbe {
+    var records: [Int: Data] = [:]
+    var writes = 0
+
+    func binding(_ key: Int) -> Binding<Data?> {
+        Binding(get: { self.records[key] }, set: {
+            self.records[key] = $0
+            self.writes += 1
+        })
+    }
+}
+
+private struct GeometryApp: App {
+    let probe = SceneProbe()
+    let geometry = GeometryProbe()
+
+    var body: some Scene {
+        Window("Main", id: "main") { ProbeContent(key: "root", probe: probe) }
+            .defaultSize(width: 230, height: 130)
+            .defaultPosition(.topLeading)
+            .qtWindowGeometry(geometry.binding(0))
+            .defaultLaunchBehavior(.presented)
+        WindowGroup("Document", id: "document", for: Int.self) { _ in
+            Color.white
+        } defaultValue: { 1 }
+        .defaultSize(width: 210, height: 110)
+        .qtWindowGeometry(for: Int.self) { geometry.binding($0) }
+        .defaultLaunchBehavior(.presented)
+    }
+}
+
 final class WindowSceneTests: XCTestCase {
+    @MainActor func testGeometryRestoresIndependentFramesAndAvoidsDuplicateWrites() async throws {
+        let app = GeometryApp()
+        let windows = AppWindows(app)
+        let hosts = try XCTUnwrap(windows.launchWindows())
+        let root = try XCTUnwrap(hosts.first)
+        let document = try XCTUnwrap(hosts.last)
+        qs_flush()
+        let original = try XCTUnwrap(app.geometry.records[0])
+        let initial = qs_window_frame(root.window)
+        root.open(width: 320, height: 180)
+        document.open(width: 270, height: 155)
+        qs_position_window(root.window, 0.5, 0.5, nil)
+        for _ in 0..<3 { qs_flush(); await Task.yield() }
+        let expected = qs_window_frame(root.window)
+        let other = qs_window_frame(document.window)
+        XCTAssertNotEqual(expected.x, initial.x)
+        XCTAssertNotEqual(app.geometry.records[0], original)
+        let first = try XCTUnwrap(app.geometry.records[1])
+        let open = try XCTUnwrap(app.probe.open)
+        open(id: "document", value: 2)
+        qs_flush()
+        XCTAssertNotEqual(try XCTUnwrap(app.geometry.records[2]), first)
+        XCTAssertEqual(app.geometry.records[1], first)
+        let writes = app.geometry.writes
+        for _ in 0..<3 { root.update(); qs_flush(); await Task.yield() }
+        XCTAssertEqual(app.geometry.writes, writes)
+        windows.finish()
+
+        let relaunched = AppWindows(app)
+        defer { relaunched.finish() }
+        let restored = try XCTUnwrap(relaunched.launchWindows())
+        qs_flush()
+        let frame = qs_window_frame(try XCTUnwrap(restored.first).window)
+        XCTAssertEqual(frame.x, expected.x, accuracy: 4)
+        XCTAssertEqual(frame.y, expected.y, accuracy: 4)
+        XCTAssertEqual(frame.width, expected.width)
+        XCTAssertEqual(frame.height, expected.height)
+        XCTAssertEqual(qs_window_frame(try XCTUnwrap(restored.last).window).width, other.width)
+        app.geometry.records[0] = original
+        for _ in 0..<3 { await Task.yield(); qs_flush() }
+        XCTAssertEqual(qs_window_frame(try XCTUnwrap(restored.first).window).width, initial.width)
+    }
+
+    @MainActor func testTruncatedWindowGeometryFallsBackToSceneDefaults() throws {
+        let app = GeometryApp()
+        let windows = AppWindows(app)
+        let root = try XCTUnwrap(windows.launchWindows()?.first)
+        qs_flush()
+        let initial = qs_window_frame(root.window)
+        root.open(width: 350, height: 200)
+        qs_flush()
+        let saved = try XCTUnwrap(app.geometry.records[0])
+        windows.finish()
+
+        app.geometry.records[0] = Data(saved.dropLast())
+        let relaunched = AppWindows(app)
+        defer { relaunched.finish() }
+        let restored = try XCTUnwrap(relaunched.launchWindows()?.first)
+        qs_flush()
+        XCTAssertEqual(qs_window_frame(restored.window).width, initial.width)
+        XCTAssertEqual(app.geometry.records[0]?.count, saved.count)
+    }
+
     @MainActor func testWindowInteractionsRespectDescendantsAndRestoreDefaults() async throws {
         func settle() async {
             for _ in 0..<3 { qs_flush(); await Task.yield() }

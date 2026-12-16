@@ -10,6 +10,7 @@ import QtBridge
     var initialValue: (() -> AnyHashable)?
     var size: CGSize?
     var position: UnitPoint?
+    var geometry: (@MainActor (AnyHashable?) -> Binding<Data?>?)?
     var appDefaults: UserDefaults?
     var backgroundDrag = WindowInteractionBehavior.automatic
     var level = WindowLevel.automatic
@@ -260,6 +261,7 @@ extension EnvironmentValues {
         let settingsIndex = definitions.firstIndex(where: \.isSettings)
         let key = UUID()
         let presentation = WindowPresentation(value ?? definition.initialValue?())
+        let geometry = definition.geometry.map { WindowGeometry($0(presentation.value)) }
         let host = Host(title: definition.title) { [weak self] source in
             guard let self else { return [] }
             var context = source
@@ -279,6 +281,9 @@ extension EnvironmentValues {
             qs_window_background_drag(source.host.window, current[index].backgroundDrag.enabled == true ? 1 : 0)
             qs_set_window_level(source.host.window, current[index].level.native)
             source.host.resizability = current[index].resizability
+            if let binding = current[index].geometry?(presentation.value) {
+                geometry?.update(binding, in: source.host)
+            }
             return current[index].windowContent(in: context)
         }
         qs_set_window_level(host.window, definition.level.native)
@@ -288,6 +293,10 @@ extension EnvironmentValues {
         }
         instances[key] = Instance(sceneIndex: index, order: nextOrder, host: host, presentation: presentation)
         nextOrder += 1
+        if geometry?.restore(host.window) == true {
+            qs_show_window(host.window)
+            return host
+        }
         let size = definition.size ?? CGSize(width: 640, height: 480)
         host.open(width: Int(size.width), height: Int(size.height))
         if let position = definition.position {

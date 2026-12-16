@@ -736,6 +736,8 @@ struct QSWindow final : QWidget {
     QSDragHandler dragHandler = nullptr;
     QSKeyHandler keyHandler = nullptr;
     bool pending = false, framePending = false, snapshot = false;
+    bool geometryDirty = true;
+    QByteArray lastGeometry;
     bool dragsByBackground = false;
     std::optional<bool> fullScreenEnabled;
     QSize contentMinimum{0, 0}, contentMaximum{QWIDGETSIZE_MAX, QWIDGETSIZE_MAX};
@@ -1261,8 +1263,8 @@ struct QSWindow final : QWidget {
         }
         QWidget::keyPressEvent(key);
     }
-    void resizeEvent(QResizeEvent *) override { schedule(); }
-    void moveEvent(QMoveEvent *) override { schedule(); }
+    void resizeEvent(QResizeEvent *) override { geometryDirty = true; schedule(); }
+    void moveEvent(QMoveEvent *) override { geometryDirty = true; schedule(); }
     void closeEvent(QCloseEvent *event) override {
         if (!windowFlags().testFlag(Qt::WindowCloseButtonHint)) {
             event->ignore();
@@ -1281,6 +1283,7 @@ struct QSWindow final : QWidget {
     void changeEvent(QEvent *change) override {
         QWidget::changeEvent(change);
         if (change->type() == QEvent::WindowStateChange) {
+            geometryDirty = true;
             const auto previous = static_cast<QWindowStateChangeEvent *>(change)->oldState();
             if (isFullScreen() != previous.testFlag(Qt::WindowFullScreen)) applySizeLimits(isFullScreen());
             if (disallowsTransitionFrom(previous)) {
@@ -1332,8 +1335,30 @@ void qs_open(QSWindow *window, int width, int height) {
         window->applySizeLimits(window->isFullScreen());
     }
     window->resize(width, height);
+    qs_show_window(window);
+}
+void qs_show_window(QSWindow *window) {
     window->show();
     qs_flush();
+}
+int qs_restore_window_geometry(QSWindow *window, const unsigned char *bytes, size_t count) {
+    // Qt's geometry record is fixed-size for a given format. Reject incomplete
+    // or oversized data before passing it to the native decoder.
+    if (!bytes || count != size_t(window->saveGeometry().size())) return 0;
+    const auto data = QByteArray::fromRawData(reinterpret_cast<const char *>(bytes), qsizetype(count));
+    if (!window->restoreGeometry(data)) return 0;
+    window->initialPlacement.reset();
+    window->geometryDirty = true;
+    return 1;
+}
+const unsigned char *qs_take_window_geometry(QSWindow *window, size_t *count) {
+    if (!window->geometryDirty || !window->isVisible()) return nullptr;
+    window->geometryDirty = false;
+    const auto data = window->saveGeometry();
+    if (data == window->lastGeometry) return nullptr;
+    window->lastGeometry = data;
+    *count = size_t(data.size());
+    return reinterpret_cast<const unsigned char *>(window->lastGeometry.constData());
 }
 void qs_request_window_close(QSWindow *window) { window->close(); }
 void qs_window_limits(QSWindow *window, double minWidth, double minHeight, double maxWidth, double maxHeight) {
