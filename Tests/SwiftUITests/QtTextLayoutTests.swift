@@ -27,9 +27,13 @@ final class QtTextLayoutTests: XCTestCase {
         let lines = QtTextLayout.lines(in: text, font: font)
         XCTAssertEqual(lines.map(\.range), [NSRange(location: 0, length: 3), NSRange(location: 4, length: 10)])
         XCTAssertGreaterThan(lines[1].height, lines[0].height)
-        let wrapped = QtTextLayout.lines(in: text, font: font, width: 24)
+        // Emoji fallback fonts differ across desktops. Fit the entire
+        // first paragraph while keeping the large second word too wide.
+        let wrapWidth = max(lines[0].advance, lines[0].width).rounded(.up) + 1
+        let wrapped = QtTextLayout.lines(in: text, font: font, width: wrapWidth)
         XCTAssertEqual(wrapped.count, 3)
-        let broken = QtTextLayout.lines(in: text, font: font, width: 24, breaksLongWords: true)
+        XCTAssertEqual(wrapped.first?.range, lines[0].range)
+        let broken = QtTextLayout.lines(in: text, font: font, width: wrapWidth, breaksLongWords: true)
         XCTAssertGreaterThan(broken.count, wrapped.count)
         XCTAssertTrue(QtTextLayout.lines(in: "", font: font).isEmpty)
         let crlf = QtTextLayout.lines(in: "A\r\n\r\nB", font: font)
