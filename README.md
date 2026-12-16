@@ -104,3 +104,9 @@ try {
 ```
 
 The offscreen plugin reads font files from `QT_QPA_FONTDIR`. The setup script defaults to the Windows Fonts directory. The [Windows workflow](.github/workflows/windows.yml) also renders both examples with the native Windows plugin.
+
+## Continuous integration
+
+On Linux, [the workflow](.github/workflows/linux.yml) runs the tests on x86-64 and ARM64 and saves screenshots of both examples. Run `sh Scripts/verify-linux.sh` locally with Docker. It writes the images to `Screenshots/`.
+
+On macOS, [the compatibility check](.github/workflows/macos.yml) runs `sh Scripts/check-apple.sh` to type-check the same examples and event loop probe against Apple's SwiftUI. The Qt implementation runs on Linux and Windows.
