@@ -48,7 +48,8 @@ inline QFont resolveFont(QFont font, const QString &name, int weight, bool itali
             font.setStyleHint(QFont::Monospace);
             font.setFixedPitch(true);
             font.setFamilies({QStringLiteral("Consolas"), QStringLiteral("Cascadia Mono"),
-                              QStringLiteral("Courier New"), QFontDatabase::systemFont(QFontDatabase::FixedFont).family()});
+                              QStringLiteral("Courier New"), QStringLiteral("DejaVu Sans Mono"),
+                              QStringLiteral("Liberation Mono"), QFontDatabase::systemFont(QFontDatabase::FixedFont).family()});
         } else if (name == "serif") font.setFamily(QStringLiteral("Times New Roman"));
         else if (name == "sans-serif") font.setFamily(QFontDatabase::systemFont(QFontDatabase::GeneralFont).family());
 #endif
