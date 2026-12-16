@@ -41,7 +41,7 @@ final class AttributedEditorTests: XCTestCase {
         let input = " 🎉"
         XCTAssertEqual(input.withCString { qs_commit_text(host.window, $0, input.utf8.count) }, 1)
         XCTAssertEqual(String(text.characters), "Hi @Alice! 🎉")
-        XCTAssertEqual(text.runs[text.index(beforeCharacter: text.endIndex)].foregroundColor, .red)
+        XCTAssertEqual(Array(text.runs).last?.foregroundColor, .red)
         XCTAssertEqual(selection.indices(in: text), .insertionPoint(text.endIndex))
     }
 
@@ -90,7 +90,7 @@ final class AttributedEditorTests: XCTestCase {
         let input = "β"
         _ = input.withCString { qs_commit_text(host.window, $0, input.utf8.count) }
         XCTAssertEqual(String(text.characters), "same\nsame\nβ")
-        XCTAssertNil(text.runs[text.startIndex].font)
-        XCTAssertEqual(text.runs[text.index(beforeCharacter: text.endIndex)].font, .headline)
+        XCTAssertNil(Array(text.runs).first?.font)
+        XCTAssertEqual(Array(text.runs).last?.font, .headline)
     }
 }

@@ -1,6 +1,6 @@
 # QtSwiftUI
 
-QtSwiftUI implements a subset of SwiftUI on Linux and Windows using Qt 6 Widgets. You can share views with a macOS app with the same `import SwiftUI` statement.
+QtSwiftUI implements a subset of SwiftUI on Linux and Windows using Qt 6 Widgets. Views shared with a macOS app use the same `import SwiftUI` statement.
 
 The [Swift implementation](Sources/SwiftUI) evaluates view bodies, tracks state, and computes layout. The [Qt bridge](Sources/QtBridge) provides native windows and controls, handles input, and draws text and shapes.
 

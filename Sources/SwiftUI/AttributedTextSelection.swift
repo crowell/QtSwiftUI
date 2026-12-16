@@ -33,10 +33,10 @@ public struct AttributedTextSelection: Equatable, Sendable {
         case .insertionPoint(let point):
             if let typing { return typing }
             guard !text.characters.isEmpty else { return AttributeContainer() }
-            return text.runs[point == text.startIndex ? point : text.index(beforeUnicodeScalar: point)].attributes
+            return text.runAttributes(at: point == text.startIndex ? point : text.index(beforeUnicodeScalar: point))
         case .ranges(let ranges):
             guard let first = ranges.ranges.first else { return AttributeContainer() }
-            return text.runs[first.lowerBound].attributes
+            return text.runAttributes(at: first.lowerBound)
         }
     }
 
@@ -54,7 +54,7 @@ public struct AttributedTextSelection: Equatable, Sendable {
     public func attributes(in text: AttributedString) -> Attributes<AttributedString> {
         switch indices(in: text) {
         case .insertionPoint: return Attributes(values: [typingAttributes(in: text)])
-        case .ranges(let ranges): return Attributes(values: text[ranges].runs.map(\.attributes))
+        case .ranges(let ranges): return Attributes(values: text[ranges].runs.sequence.map(\.attributes))
         }
     }
 }
@@ -92,7 +92,7 @@ extension AttributedString {
         case .ranges(let ranges):
             // Character offsets can cross grapheme boundaries between formatted runs.
             // Scalar offsets stay valid when assigning attributes invalidates Foundation indices.
-            let runs = ranges.ranges.flatMap { self[$0].runs }.map {
+            let runs = ranges.ranges.flatMap { self[$0].runs.sequence }.map {
                 (scalarOffset($0.range.lowerBound), scalarOffset($0.range.upperBound), $0.attributes)
             }
             try transform(updating: &selection) { (text: inout AttributedString) throws(E) in

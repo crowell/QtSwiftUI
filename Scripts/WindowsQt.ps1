@@ -12,6 +12,7 @@ if ($env:VSCMD_ARG_TGT_ARCH -ne 'x64') {
     if (!$vs) { throw 'Install the Visual Studio C++ desktop build tools.' }
     & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
 }
+$env:QT_ROOT_DIR = $QtRoot
 $env:Path = "$QtRoot\bin;$env:Path"
 $env:QT_PLUGIN_PATH = "$QtRoot\plugins"
 $env:LIB = "$QtRoot\lib;$env:LIB"

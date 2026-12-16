@@ -1,6 +1,19 @@
 import Foundation
 import QtBridge
 
+// On Windows, directly iterating Runs references private BigString metadata
+// missing from FoundationEssentials.dll (swiftlang/swift#88132).
+extension AttributedString.Runs {
+    var sequence: AnySequence<Element> { AnySequence(self) }
+}
+
+extension AttributedString {
+    func runAttributes(at index: Index) -> AttributeContainer {
+        let next = self.index(afterUnicodeScalar: index)
+        return self[index..<next].runs.sequence.makeIterator().next()?.attributes ?? AttributeContainer()
+    }
+}
+
 extension AttributeScopes {
     public var swiftUI: SwiftUIAttributes.Type { SwiftUIAttributes.self }
     public struct SwiftUIAttributes: AttributeScope {
@@ -57,7 +70,7 @@ extension Text {
 
     func appendRuns(_ text: AttributedString, to target: UnsafeMutableRawPointer, in environment: EnvironmentValues,
                     using append: QSAppendTextRun) {
-        for run in text.runs {
+        for run in text.runs.sequence {
             let value = String(text[run.range].characters)
             let font = run.font
             func resolved(_ decoration: TextLineDecoration?, _ runStyle: Text.LineStyle?) -> Text.LineStyle? {
