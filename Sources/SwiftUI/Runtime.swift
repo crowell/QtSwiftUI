@@ -84,7 +84,7 @@ enum Part: Hashable {
                 magnify: ((QSMagnifySample) -> Void)? = nil,
                 accessibilityAction: ((String) -> Void)? = nil, cancelGesture: (() -> Void)? = nil, hover: ((Bool) -> Void)? = nil,
                 continuousHover: ((UnsafeMutableRawPointer, Bool) -> Void)? = nil, action: ((String) -> Void)? = nil) -> UnsafeMutableRawPointer {
-        let entry = host.mount(path: path + [.widget(kind.rawValue)], kind: kind, parent: parent)
+        let entry = host.mount(path: path + [.widget(UInt32(kind.rawValue))], kind: kind, parent: parent)
         switch kind {
         case QSEdit, QSSecureEdit, QSMultilineField, QSTextEditor, QSRichEditor:
             qs_submit_label(entry.widget, environment.submitLabel?.key ?? QSEnterDefault)

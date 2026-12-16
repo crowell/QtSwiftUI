@@ -5,16 +5,21 @@ private struct SnapshotPixels {
     var bytesPerRow = 0
 }
 
+// Swift 6.2 on Windows cannot emit an isolated deinitializer on a
+// generic class. Keep the Qt host's lifetime on the GUI actor.
+@MainActor private final class SnapshotWindow {
+    var host: Host?
+    isolated deinit { host?.close() }
+}
+
 public final class ImageRenderer<Content: View> {
     @MainActor public final var content: Content
     @MainActor public final var proposedSize: ProposedViewSize = .unspecified
     @MainActor public final var scale: CGFloat = 1
     @MainActor public final var isOpaque: Bool = false
-    @MainActor private var host: Host?
+    @MainActor private let window = SnapshotWindow()
 
     @MainActor public init(content view: Content) { content = view }
-
-    @MainActor deinit { host?.close() }
 
     /// A single raster page in PDF points, rendered in memory at the receiver's scale.
     @_spi(Qt) @MainActor public final func pdfData(pageSize: CGSize) -> Data? {
@@ -32,11 +37,11 @@ public final class ImageRenderer<Content: View> {
     @MainActor public final var cgImage: CGImage? {
         guard scale.isFinite, scale > 0 else { return nil }
         let renderer: Host
-        if let host { renderer = host }
+        if let host = window.host { renderer = host }
         else {
             renderer = Host(title: "") { [weak self] in self?.content.resolve($0) ?? [] }
             qs_snapshot_window(renderer.window)
-            host = renderer
+            window.host = renderer
         }
         let size = renderer.render(proposal: proposedSize, viewport: nil, scale: scale)
         guard let width = Int32(exactly: ceil(size.width * scale)), width > 0,
