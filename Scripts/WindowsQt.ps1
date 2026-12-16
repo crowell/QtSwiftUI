@@ -4,7 +4,15 @@ $ErrorActionPreference = 'Stop'
 if (!$QtRoot -or !(Test-Path "$QtRoot\lib\Qt6Widgets.lib")) {
     throw 'Pass the path to a Qt 6 MSVC kit, or set QT_ROOT_DIR.'
 }
+# Clang stops discovering the MSVC libraries once LIB is set. Initialize
+# the x64 developer shell before appending the Qt directories.
+if ($env:VSCMD_ARG_TGT_ARCH -ne 'x64') {
+    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+    if (!$vs) { throw 'Install the Visual Studio C++ desktop build tools.' }
+    & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+}
 $env:Path = "$QtRoot\bin;$env:Path"
 $env:QT_PLUGIN_PATH = "$QtRoot\plugins"
 $env:LIB = "$QtRoot\lib;$env:LIB"
-$env:CPLUS_INCLUDE_PATH = "$QtRoot\include;$QtRoot\include\QtCore;$QtRoot\include\QtGui;$QtRoot\include\QtWidgets"
+$env:INCLUDE = "$QtRoot\include;$QtRoot\include\QtCore;$QtRoot\include\QtGui;$QtRoot\include\QtWidgets;$env:INCLUDE"
