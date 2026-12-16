@@ -15,5 +15,8 @@ if ($env:VSCMD_ARG_TGT_ARCH -ne 'x64') {
 $env:QT_ROOT_DIR = $QtRoot
 $env:Path = "$QtRoot\bin;$env:Path"
 $env:QT_PLUGIN_PATH = "$QtRoot\plugins"
+# The offscreen platform plugin uses FreeType instead of the Windows
+# system font database. Respect an explicit font fixture directory.
+if (!$env:QT_QPA_FONTDIR) { $env:QT_QPA_FONTDIR = "$env:WINDIR\Fonts" }
 $env:LIB = "$QtRoot\lib;$env:LIB"
 $env:INCLUDE = "$QtRoot\include;$QtRoot\include\QtCore;$QtRoot\include\QtGui;$QtRoot\include\QtWidgets;$env:INCLUDE"
