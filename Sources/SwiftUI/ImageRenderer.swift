@@ -1,8 +1,7 @@
 import QtBridge
-import CoreFoundation
 
 private struct SnapshotPixels {
-    var data: CFData?
+    var data: Data?
     var bytesPerRow = 0
 }
 
@@ -46,9 +45,10 @@ public final class ImageRenderer<Content: View> {
         var pixels = SnapshotPixels()
         let success = qs_snapshot_pixels(renderer.window, width, height, scale, isOpaque ? 1 : 0, &pixels) { destination, base, length, stride in
             destination?.assumingMemoryBound(to: SnapshotPixels.self).pointee =
-                SnapshotPixels(data: CFDataCreate(nil, base, length), bytesPerRow: Int(stride))
+                SnapshotPixels(data: base.map { Data(bytes: $0, count: length) }, bytesPerRow: Int(stride))
         }
-        guard success != 0, let data = pixels.data, let provider = CGDataProvider(data: data) else { return nil }
+        guard success != 0, let data = pixels.data else { return nil }
+        let provider = CGDataProvider(pixels: data)
         let alpha: CGImageAlphaInfo = isOpaque ? .noneSkipLast : .premultipliedLast
         return CGImage(width: Int(width), height: Int(height), bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: pixels.bytesPerRow,
                        space: space, bitmapInfo: CGBitmapInfo(rawValue: alpha.rawValue), provider: provider, decode: nil,

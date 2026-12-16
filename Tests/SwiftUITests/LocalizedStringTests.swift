@@ -1,4 +1,4 @@
-import CoreFoundation
+@_spi(Qt) import CoreGraphics
 import Foundation
 import SwiftUI
 import XCTest
@@ -28,8 +28,7 @@ import XCTest
             let renderer = ImageRenderer(content: view.environment(\.locale, locale)
                 .foregroundStyle(.black).frame(width: 240, height: 42).background(Color.white))
             let image = try XCTUnwrap(renderer.cgImage)
-            let data = try XCTUnwrap(image.dataProvider?.data)
-            return Data(bytes: CFDataGetBytePtr(data), count: CFDataGetLength(data))
+            return try XCTUnwrap(image.dataProvider?.bytes)
         }
 
         XCTAssertEqual(try pixels(text, french), try pixels(Text(verbatim: "7 pour Léa"), french))

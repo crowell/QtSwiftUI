@@ -1,4 +1,6 @@
+#if canImport(CoreFoundation)
 import CoreFoundation
+#endif
 @_spi(Qt) import CoreGraphics
 import XCTest
 @testable @_spi(Qt) import SwiftUI
@@ -15,8 +17,14 @@ final class RasterInputTests: XCTestCase {
         XCTAssertEqual(image.scale, 2)
         let copy = try XCTUnwrap(source.dataProvider?.data)
         XCTAssertEqual(source.dataProvider?.bytes, Data([0, 1, 2, 0, 253, 254, 255, 127]))
+        XCTAssertEqual(CGDataProvider(data: copy)?.bytes, source.dataProvider?.bytes)
+        #if canImport(CoreFoundation)
         XCTAssertEqual(CFDataGetLength(copy), 8)
         XCTAssertEqual(CFDataGetBytePtr(copy)[7], 127)
+        #else
+        XCTAssertEqual(copy.count, 8)
+        XCTAssertEqual(copy[7], 127)
+        #endif
     }
 
     @MainActor func testPrimaryDisplayAndMissingDesktopIcons() async throws {

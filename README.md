@@ -1,10 +1,12 @@
 # QtSwiftUI
 
-QtSwiftUI implements a subset of SwiftUI on Linux using Qt 6 Widgets. You can share views between Linux and macOS with the same `import SwiftUI` statement.
+QtSwiftUI implements a subset of SwiftUI on Linux and Windows using Qt 6 Widgets. You can share views with a macOS app with the same `import SwiftUI` statement.
 
 The [Swift implementation](Sources/SwiftUI) evaluates view bodies, tracks state, and computes layout. The [Qt bridge](Sources/QtBridge) provides native windows and controls, handles input, and draws text and shapes.
 
 ## Run the examples
+
+### Linux
 
 Install [Swift 6.2 or later](https://www.swift.org/install/linux/). On Ubuntu 24.04, run
 
@@ -15,6 +17,19 @@ git clone https://github.com/crowell/QtSwiftUI.git
 cd QtSwiftUI
 swift run Controls
 ```
+
+### Windows x64
+
+Install [Swift 6.2.4 for Windows](https://www.swift.org/install/windows/), Visual Studio 2022’s Desktop development with C++ workload and the Qt 6.8.3 MSVC 2022 x64 kit. In PowerShell, substitute your Qt installation path.
+
+```powershell
+git clone https://github.com/crowell/QtSwiftUI.git
+cd QtSwiftUI
+. .\Scripts\WindowsQt.ps1 'C:\Qt\6.8.3\msvc2022_64'
+swift run Controls
+```
+
+### What to try
 
 In [Controls](Examples/Controls/Controls.swift), the slider and percentage label share one `@State` value. Turn off notifications to hide both.
 
@@ -30,11 +45,13 @@ Add QtSwiftUI to your package dependencies in `Package.swift`.
 .package(url: "https://github.com/crowell/QtSwiftUI.git", branch: "main")
 ```
 
-In your app target’s dependencies, select the `SwiftUI` product for Linux. On macOS, the same target uses Apple’s SwiftUI.
+In your app target’s dependencies, select the `SwiftUI` product for Linux and Windows. On macOS, the same target uses Apple’s SwiftUI.
 
 ```swift
-.product(name: "SwiftUI", package: "QtSwiftUI", condition: .when(platforms: [.linux]))
+.product(name: "SwiftUI", package: "QtSwiftUI", condition: .when(platforms: [.linux, .windows]))
 ```
+
+On Windows, run `swift package resolve` in your app, then dot-source `. .\.build\checkouts\QtSwiftUI\Scripts\WindowsQt.ps1 'C:\Qt\6.8.3\msvc2022_64'` in the same shell before building.
 
 For an executable target named `Counter`, save this as `Sources/Counter/Counter.swift`.
 
@@ -60,7 +77,7 @@ struct CounterApp: App {
 
 Run it with `swift run Counter`.
 
-If your code imports `Combine`, add the `Combine` product with the same Linux condition. It re-exports [OpenCombine](https://github.com/OpenCombine/OpenCombine).
+If your code imports `Combine`, add the `Combine` product with the same platform condition. It re-exports [OpenCombine](https://github.com/OpenCombine/OpenCombine).
 
 ## Compatibility
 
@@ -68,4 +85,4 @@ QtSwiftUI supports observation, bindings, stacks, grids, custom layouts, gesture
 
 Font metrics, layout, and control appearance can differ across platforms.
 
-The [test suite](Tests/SwiftUITests) runs without a display using `QT_QPA_PLATFORM=offscreen swift test`.
+The [test suite](Tests/SwiftUITests) runs without a display when you set `QT_QPA_PLATFORM` to `offscreen` before running `swift test`.

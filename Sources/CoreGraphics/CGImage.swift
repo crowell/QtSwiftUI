@@ -1,28 +1,42 @@
+#if canImport(CoreFoundation)
 import CoreFoundation
+#endif
 import struct Foundation.Data
 
-public final class CGDataProvider: @unchecked Sendable {
-    public let data: CFData?
-    @_spi(Qt) public var bytes: Data? {
-        guard let data else { return nil }
-        let length = CFDataGetLength(data)
-        guard length > 0 else { return Data() }
-        return Data(bytes: CFDataGetBytePtr(data), count: length)
+public final class CGDataProvider: Sendable {
+    package let pixels: Data
+    package init(pixels: Data) { self.pixels = pixels }
+    @_spi(Qt) public var bytes: Data? { pixels }
+
+    #if canImport(CoreFoundation)
+    public var data: CFData? {
+        pixels.withUnsafeBytes { CFDataCreate(nil, $0.bindMemory(to: UInt8.self).baseAddress, $0.count) }
     }
     public init?(data: CFData) {
-        guard let copy = CFDataCreateCopy(nil, data) else { return nil }
-        self.data = copy
+        let count = CFDataGetLength(data)
+        pixels = count == 0 ? Data() : Data(bytes: CFDataGetBytePtr(data), count: count)
     }
+    #else
+    public var data: Data? { pixels }
+    public init?(data: Data) { pixels = data }
+    #endif
 }
 
 public final class CGColorSpace: Sendable {
     fileprivate init() {}
+    #if canImport(CoreFoundation)
     public static var sRGB: CFString {
         CFStringCreateWithCString(nil, "kCGColorSpaceSRGB", CFStringBuiltInEncodings.ASCII.rawValue)
     }
     public init?(name: CFString) {
         guard CFEqual(name, Self.sRGB) else { return nil }
     }
+    #else
+    public static let sRGB = "kCGColorSpaceSRGB"
+    public init?(name: String) {
+        guard name == Self.sRGB else { return nil }
+    }
+    #endif
 }
 public func CGColorSpaceCreateDeviceRGB() -> CGColorSpace { CGColorSpace() }
 
@@ -70,14 +84,13 @@ public final class CGImage: Sendable {
                  decode: UnsafePointer<CGFloat>?, shouldInterpolate: Bool, intent: CGColorRenderingIntent) {
         guard width > 0, width <= Int(Int32.max), height > 0, height <= Int(Int32.max),
               bitsPerComponent == 8, decode == nil,
-              let data = provider.data,
               let alpha = CGImageAlphaInfo(rawValue: bitmapInfo.intersection(.alphaInfoMask).rawValue),
               alpha != .alphaOnly, bitsPerPixel == (alpha == .none ? 24 : 32),
               bitmapInfo.subtracting([.alphaInfoMask, .byteOrderMask]).isEmpty else { return nil }
         let order = bitmapInfo.intersection(.byteOrderMask)
         guard order.isEmpty || (bitsPerPixel == 32 && (order == .byteOrder32Little || order == .byteOrder32Big)),
               bytesPerRow >= width * (bitsPerPixel / 8),
-              height <= CFDataGetLength(data) / bytesPerRow else { return nil }
+              height <= provider.pixels.count / bytesPerRow else { return nil }
         self.width = width
         self.height = height
         self.bitsPerComponent = bitsPerComponent

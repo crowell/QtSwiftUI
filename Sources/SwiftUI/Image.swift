@@ -1,4 +1,3 @@
-import CoreFoundation
 import QtBridge
 
 extension CGImage {
@@ -6,10 +5,8 @@ extension CGImage {
         guard width > 0, height > 0, width <= Int(Int32.max), height <= Int(Int32.max), width <= Int.max / 4 else { return nil }
         let rowBytes = width * 4
         guard pixels.count.isMultiple(of: rowBytes), pixels.count / rowBytes == height else { return nil }
-        let data = pixels.withUnsafeBytes { bytes in
-            CFDataCreate(nil, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count)
-        }
-        guard let data, let provider = CGDataProvider(data: data), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let provider = CGDataProvider(pixels: pixels)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
                                bytesPerRow: rowBytes, space: space,
                                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
@@ -114,11 +111,11 @@ extension Image {
             bitmap = pixels.flatMap { CGImage.rgba8($0, width: Int(extent), height: Int(extent)) }
             rasterScale = CGFloat(extent) / points
         }
-        guard let source = bitmap, let data = source.dataProvider?.data else { draw(QSRasterImage()); return }
+        guard let source = bitmap, let data = source.dataProvider?.pixels else { draw(QSRasterImage()); return }
         let rtl = environment.layoutDirection == .rightToLeft
         let smooth = interpolation.map { $0 != .none } ?? source.shouldInterpolate
-        withExtendedLifetime(data) {
-            draw(QSRasterImage(bytes: CFDataGetBytePtr(data), width: Int32(source.width), height: Int32(source.height),
+        data.withUnsafeBytes { buffer in
+            draw(QSRasterImage(bytes: buffer.bindMemory(to: UInt8.self).baseAddress, width: Int32(source.width), height: Int32(source.height),
                                stride: source.bytesPerRow, alpha: Int32(source.alphaInfo.rawValue),
                                little: source.bitmapInfo.contains(.byteOrder32Little) ? 1 : 0,
                                orientation: Int32(orientation.rawValue), scale: rasterScale, smooth: smooth ? 1 : 0,
