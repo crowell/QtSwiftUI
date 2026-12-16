@@ -1,6 +1,6 @@
 import Foundation
 
-#if os(Linux)
+#if os(Linux) || os(Windows)
 // Corelibs provides Date's NSDate bridge. Darwin also exposes this public conformance.
 extension Date: @retroactive ReferenceConvertible {
     public typealias ReferenceType = NSDate

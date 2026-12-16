@@ -1,5 +1,9 @@
 import QtBridge
+#if os(Windows)
+import ucrt
+#else
 import Glibc
+#endif
 
 @MainActor public protocol App {
     associatedtype Body: Scene
@@ -15,7 +19,7 @@ extension App {
     public static func main() {
         let windows = AppWindows(Self())
         guard let launched = windows.launchWindows() else { windows.finish(); return }
-        let status = qs_run(launched.first?.window, getenv("QTSWIFTUI_SCREENSHOT")) {
+        let status = qs_run(launched.first?.window, ProcessInfo.processInfo.environment["QTSWIFTUI_SCREENSHOT"]) {
             _ = RunLoop.main.run(mode: .default, before: Date())
         }
         windows.finish()

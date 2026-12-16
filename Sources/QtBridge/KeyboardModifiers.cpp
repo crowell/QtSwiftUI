@@ -1,6 +1,6 @@
 #include "KeyboardModifiers.hpp"
 #include <QGuiApplication>
-#if QT_CONFIG(xcb)
+#if defined(QT_FEATURE_xcb) && QT_FEATURE_xcb == 1
 #include <QtGui/qguiapplication_platform.h>
 #include <X11/XKBlib.h>
 #endif
@@ -14,7 +14,7 @@ int eventModifierFlags(Qt::KeyboardModifiers modifiers) {
 bool matchesGestureModifiers(intptr_t required, Qt::KeyboardModifiers modifiers) {
     if (!required) return true;
     int flags = eventModifierFlags(modifiers);
-#if QT_CONFIG(xcb)
+#if defined(QT_FEATURE_xcb) && QT_FEATURE_xcb == 1
     // Qt omits the latched Caps Lock state and the hardware Fn key from KeyboardModifiers.
     if (required & (1 | 64)) {
         if (auto *native = qGuiApp->nativeInterface<QNativeInterface::QX11Application>()) {

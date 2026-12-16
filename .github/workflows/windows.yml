@@ -1,0 +1,44 @@
+name: Windows
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
+        with:
+          swift-version: swift-6.2.4-release
+          swift-build: 6.2.4-RELEASE
+          cache: true
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          archives: qtbase
+          cache: true
+      - name: Build examples and run Qt tests
+        run: |
+          . .\Scripts\WindowsQt.ps1
+          swift --version
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          swift test -j 4
+      - name: Render examples with the Windows platform plugin
+        if: success() || failure()
+        run: |
+          . .\Scripts\WindowsQt.ps1
+          $env:QTSWIFTUI_CAPTURE_DELAY_MS = '300'
+          foreach ($name in 'Controls', 'Conversation') {
+            $env:QTSWIFTUI_SCREENSHOT = "$PWD\$name.png"
+            & ".\.build\debug\$name.exe"
+            if ($LASTEXITCODE -or !(Test-Path "$name.png")) { throw "Failed to render $name" }
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: windows-examples
+          path: '*.png'

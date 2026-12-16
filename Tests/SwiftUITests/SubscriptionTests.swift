@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 import XCTest
-#if os(Linux)
+#if canImport(QtBridge)
 import QtBridge
 @testable import SwiftUI
 #else
@@ -65,7 +65,7 @@ final class SubscriptionTests: XCTestCase {
     @MainActor func testSubscriptionFollowsTheViewAndUpdatesItsAction() async throws {
         let model = SubscriptionModel()
         let content = SubscriptionFixture(model: model)
-        #if os(Linux)
+        #if canImport(QtBridge)
         let host = Host(title: "Feed") { content.resolve($0) }
         host.open(width: 120, height: 80)
         defer { host.close() }
@@ -80,7 +80,7 @@ final class SubscriptionTests: XCTestCase {
         func settle() async throws {
             for _ in 0..<6 {
                 try await Task.sleep(for: .milliseconds(10))
-                #if os(Linux)
+                #if canImport(QtBridge)
                 qs_flush()
                 #else
                 hosting.layoutSubtreeIfNeeded()

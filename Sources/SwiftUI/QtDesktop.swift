@@ -1,5 +1,9 @@
 import QtBridge
+#if os(Windows)
+import ucrt
+#else
 import Glibc
+#endif
 
 @_spi(Qt) @MainActor public enum QtDesktop {
     public static var keyboardModifiers: EventModifiers { EventModifiers(rawValue: Int(qs_keyboard_modifiers())) }

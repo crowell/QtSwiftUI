@@ -1,5 +1,5 @@
 import XCTest
-#if os(Linux)
+#if canImport(QtBridge)
 import QtBridge
 @testable import SwiftUI
 #else
@@ -15,7 +15,7 @@ final class ShapeHitTests: XCTestCase {
                 Button { clicks += 1 } label: { Rectangle().fill(.blue) }.buttonStyle(.plain)
                 overlay()
             }.frame(width: 160, height: 120)
-            #if os(Linux)
+            #if canImport(QtBridge)
             let host = Host(title: name) { content.resolve($0) }
             defer { host.close() }
             host.open(width: 160, height: 120)

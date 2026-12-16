@@ -218,7 +218,7 @@ typedef void (*QSDragHandler)(void *context, int id, QSDragSample sample);
 void qs_set_drag_handler(QSWindow *, QSDragHandler);
 typedef struct { double time, factor, velocity, x, y, anchorX, anchorY; int ended; } QSMagnifySample;
 QSMagnifySample qs_magnify_sample(QSWidget);
-void qs_native_pinch(QSWindow *, int phase, double x, double y, double delta, unsigned long timestamp);
+void qs_native_pinch(QSWindow *, int phase, double x, double y, double delta, uintptr_t timestamp);
 typedef int (*QSKeyHandler)(void *context, int id, int phase, const char *characters, int modifiers);
 void qs_set_key_handler(QSWindow *, QSKeyHandler);
 enum QSGesturePriority { QSNormalGesture, QSSimultaneousGesture, QSHighPriorityGesture };

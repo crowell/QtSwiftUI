@@ -2,6 +2,15 @@
 import PackageDescription
 import CompilerPluginSupport
 
+#if os(Windows)
+// The Qt MSVC kit ships import libraries and no pkg-config metadata.
+let qtDependencies: [Target.Dependency] = []
+let qtLinker: [LinkerSetting] = [.linkedLibrary("Qt6Widgets"), .linkedLibrary("Qt6Gui"), .linkedLibrary("Qt6Core")]
+#else
+let qtDependencies: [Target.Dependency] = ["CQtWidgets"]
+let qtLinker: [LinkerSetting] = [.linkedLibrary("X11", .when(platforms: [.linux]))]
+#endif
+
 let package = Package(
     name: "QtSwiftUI",
     products: [
@@ -20,7 +29,7 @@ let package = Package(
             .product(name: "SwiftSyntaxMacros", package: "swift-syntax")
         ]),
         .systemLibrary(name: "CQtWidgets", pkgConfig: "Qt6Widgets", providers: [.apt(["qt6-base-dev"])]),
-        .target(name: "QtBridge", dependencies: ["CQtWidgets"], linkerSettings: [.linkedLibrary("X11", .when(platforms: [.linux]))]),
+        .target(name: "QtBridge", dependencies: qtDependencies, linkerSettings: qtLinker),
         .target(name: "CoreGraphics", dependencies: ["QtBridge"]),
         .target(name: "UniformTypeIdentifiers"),
         .target(name: "CoreTransferable", dependencies: ["UniformTypeIdentifiers"]),

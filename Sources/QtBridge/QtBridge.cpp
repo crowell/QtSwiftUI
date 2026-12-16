@@ -3359,7 +3359,7 @@ int qs_mouse_button(QSWindow *window, const char *id, int down) {
 int qs_mouse_click(QSWindow *window, const char *id) {
     return qs_mouse_button(window, id, 1) && qs_mouse_button(window, id, 0);
 }
-void qs_native_pinch(QSWindow *window, int phase, double x, double y, double delta, unsigned long timestamp) {
+void qs_native_pinch(QSWindow *window, int phase, double x, double y, double delta, uintptr_t timestamp) {
     const QPointF point(x, y);
     auto type = phase == 0 ? Qt::BeginNativeGesture : phase == 1 ? Qt::ZoomNativeGesture : Qt::EndNativeGesture;
     static const QPointingDevice pad("Test touchpad", 46, QInputDevice::DeviceType::TouchPad, QPointingDevice::PointerType::Finger,
