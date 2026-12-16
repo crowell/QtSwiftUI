@@ -23,7 +23,7 @@ struct Inbox: View {
     @FocusState private var composing: Bool
     @State private var rooms = [
         Conversation(id: "Design group", initials: "DG", color: accent, messages: [
-            Message(author: "Mira", text: "The first Linux window is up. Can you see the conversation?", outgoing: false),
+            Message(author: "Mira", text: "The first window is open. Can you see the conversation?", outgoing: false),
             Message(author: "You", text: "Yes. The message bubbles and the composer are both here.", outgoing: true),
             Message(author: "Mira", text: "Great. Send a message when you’re ready.", outgoing: false)
         ]),

@@ -1,5 +1,6 @@
 #pragma once
 #include <QApplication>
+#include <QFontDatabase>
 #include <QRawFont>
 #include <QVariant>
 #include <QtEndian>
@@ -41,6 +42,16 @@ inline QFont resolveFont(QFont font, const QString &name, int weight, bool itali
     if (!name.isEmpty()) {
         const auto registered = qApp->property(("qsFontFace/" + name).toUtf8().constData());
         if (registered.isValid()) font = registered.value<QFont>();
+#ifdef Q_OS_WIN
+        // Windows has no fontconfig aliases for the generic SwiftUI designs.
+        else if (name == "monospace") {
+            font.setStyleHint(QFont::Monospace);
+            font.setFixedPitch(true);
+            font.setFamilies({QStringLiteral("Consolas"), QStringLiteral("Cascadia Mono"),
+                              QStringLiteral("Courier New"), QFontDatabase::systemFont(QFontDatabase::FixedFont).family()});
+        } else if (name == "serif") font.setFamily(QStringLiteral("Times New Roman"));
+        else if (name == "sans-serif") font.setFamily(QFontDatabase::systemFont(QFontDatabase::GeneralFont).family());
+#endif
         else font.setFamily(name);
     }
     if (weight >= 0) font.setWeight(static_cast<QFont::Weight>(weight));

@@ -41,7 +41,9 @@ let package = Package(
         .target(name: "SwiftUI", dependencies: ["Combine", "QtBridge", "CoreGraphics", "UniformTypeIdentifiers", "CoreTransferable", "QtSwiftUIMacros"]),
         .executableTarget(name: "Conversation", dependencies: ["SwiftUI"], path: "Examples/Conversation"),
         .executableTarget(name: "Controls", dependencies: ["SwiftUI"], path: "Examples/Controls"),
-        .testTarget(name: "SwiftUITests", dependencies: ["SwiftUI", "Combine", "QtBridge", "Controls", "Conversation"])
+        .testTarget(name: "SwiftUITests", dependencies: ["SwiftUI", "Combine", "QtBridge", "Controls", "Conversation"],
+                    // The 600-level environment test exceeds the Windows default stack.
+                    linkerSettings: [.unsafeFlags(["-Xlinker", "/STACK:67108864"], .when(platforms: [.windows]))])
     ],
     cxxLanguageStandard: .cxx17
 )
